@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,7 +15,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		log.Printf("application failed %v", err)
+		slog.Error("application failed", "error", err)
 		os.Exit(1)
 	}
 
@@ -30,15 +30,21 @@ func run() error {
 		context.Background(), os.Interrupt, syscall.SIGTERM,
 	)
 	defer stop()
+	// Initializa logger
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
+
+	slog.SetDefault(logger)
 
 	app := &application{
 		config: cfg,
 	}
 
 	router := server.NewRouter()
-	server := server.New(app.config.Addr, router)
+	srv := server.New(app.config.Addr, router)
 
-	if err := app.run(ctx, server); err != nil {
+	if err := app.run(ctx, srv); err != nil {
 		return fmt.Errorf("run server error %w", err)
 	}
 
