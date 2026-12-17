@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -13,13 +14,14 @@ import (
 
 type application struct {
 	config config.Config
+	logger *slog.Logger
 }
 
 func (app *application) run(ctx context.Context, srv *http.Server) error {
 	serverErrors := make(chan error, 1)
 
 	go func() {
-		fmt.Println("Server starting...")
+		app.logger.Info("server started", "address", app.config.Addr)
 		serverErrors <- srv.ListenAndServe()
 	}()
 
