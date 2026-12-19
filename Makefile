@@ -1,8 +1,12 @@
 -include .envrc
 
+MIGRATIONS_PATH := ./migrations
+
 .PHONY: infra-up infra-down infra-logs infra-status \
         run build clean fmt fmt-check vet lint \
-        test race coverage check
+        test race coverage check migrate-create \
+		 migrate-up migrate-down migrate-version \
+		 migrate-force
 
 # Infrastructure
 infra-up:
@@ -59,3 +63,19 @@ coverage:
 
 # Continuous integration
 check: fmt-check vet lint race build
+
+# Migration 
+migrate-create:
+	@migrate create -seq -ext sql -dir $(MIGRATIONS_PATH) $(filter-out $@,$(MAKECMDGOALS))
+
+migrate-up:
+	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" up $(filter-out $@,$(MAKECMDGOALS))
+
+migrate-down:
+	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" down $(or $(filter-out $@,$(MAKECMDGOALS)),1)
+
+migrate-version:
+	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" version
+
+migrate-force:
+	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" force $(filter-out $@,$(MAKECMDGOALS))
