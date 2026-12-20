@@ -1,1 +1,1 @@
-DROP IF EXISTS cinemas;
+DROP TABLE IF EXISTS cinemas;

@@ -1,1 +1,1 @@
-DROP IF EXISTS auditoriums;
+DROP TABLE IF EXISTS auditoriums;

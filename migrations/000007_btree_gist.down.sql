@@ -1,0 +1,1 @@
+DROP EXTENSTION IF EXISTS btree_gist;

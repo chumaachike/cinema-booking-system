@@ -78,4 +78,4 @@ migrate-version:
 	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" version
 
 migrate-force:
-	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" force $(filter-out $@,$(MAKECMDGOALS))
+	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" force $(version)
