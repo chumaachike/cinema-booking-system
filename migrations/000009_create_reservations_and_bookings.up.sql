@@ -1,0 +1,119 @@
+CREATE TABLE reservations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    user_id UUID NOT NULL REFERENCES users(id),
+    screening_id UUID NOT NULL REFERENCES screenings(id),
+
+    status VARCHAR(20) NOT NULL DEFAULT 'active'
+        CHECK (
+            status IN (
+                'active',
+                'expired',
+                'released',
+                'converted'
+            )
+        ),
+
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CHECK (expires_at > created_at),
+
+    UNIQUE (id, screening_id),
+    UNIQUE (id, user_id, screening_id)
+);
+
+CREATE TABLE reservation_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    reservation_id UUID NOT NULL,
+    screening_id UUID NOT NULL,
+    screening_seat_id UUID NOT NULL,
+
+    unit_price NUMERIC(10, 2) NOT NULL
+        CHECK (unit_price >= 0),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    FOREIGN KEY (reservation_id, screening_id)
+        REFERENCES reservations(id, screening_id),
+
+    FOREIGN KEY (screening_seat_id, screening_id)
+        REFERENCES screening_seats(id, screening_id),
+
+    UNIQUE (reservation_id, screening_seat_id)
+);
+
+CREATE TABLE bookings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    reservation_id UUID NOT NULL UNIQUE,
+    user_id UUID NOT NULL,
+    screening_id UUID NOT NULL,
+
+    booking_reference VARCHAR(32) NOT NULL UNIQUE,
+
+    status VARCHAR(20) NOT NULL DEFAULT 'pending_payment'
+        CHECK (
+            status IN (
+                'pending_payment',
+                'confirmed',
+                'cancelled',
+                'failed'
+            )
+        ),
+
+    total_amount NUMERIC(12, 2) NOT NULL
+        CHECK (total_amount >= 0),
+
+    currency VARCHAR(3) NOT NULL DEFAULT 'GBP',
+
+    confirmed_at TIMESTAMPTZ,
+    cancelled_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    FOREIGN KEY (reservation_id, user_id, screening_id)
+        REFERENCES reservations(id, user_id, screening_id),
+
+    UNIQUE (id, screening_id),
+
+    CHECK (
+        status <> 'confirmed'
+        OR confirmed_at IS NOT NULL
+    ),
+
+    CHECK (
+        status <> 'cancelled'
+        OR cancelled_at IS NOT NULL
+    )
+);
+
+CREATE TABLE booking_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    booking_id UUID NOT NULL,
+    screening_id UUID NOT NULL,
+    screening_seat_id UUID NOT NULL,
+
+    unit_price NUMERIC(10, 2) NOT NULL
+        CHECK (unit_price >= 0),
+
+    released_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    FOREIGN KEY (booking_id, screening_id)
+        REFERENCES bookings(id, screening_id),
+
+    FOREIGN KEY (screening_seat_id, screening_id)
+        REFERENCES screening_seats(id, screening_id),
+
+    UNIQUE (booking_id, screening_seat_id)
+);
+
+CREATE UNIQUE INDEX uq_active_booking_seat
+ON booking_items (screening_seat_id)
+WHERE released_at IS NULL;
