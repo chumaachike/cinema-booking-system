@@ -24,14 +24,30 @@ CREATE TABLE reservations (
     UNIQUE (id, user_id, screening_id)
 );
 
+ALTER TABLE screening_seats
+ADD COLUMN reservation_id UUID;
+
+ALTER TABLE screening_seats
+ADD CONSTRAINT fk_screening_seat_reservation
+FOREIGN KEY (reservation_id, screening_id)
+REFERENCES reservations(id, screening_id);
+
+ALTER TABLE screening_seats
+ADD CONSTRAINT valid_hold_owner
+CHECK (
+    (status = 'held' AND reservation_id IS NOT NULL)
+    OR
+    (status <> 'held' AND reservation_id IS NULL)
+);
+
 CREATE TABLE reservation_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     reservation_id UUID NOT NULL,
     screening_id UUID NOT NULL,
-    screening_seat_id UUID NOT NULL,
+    seat_id UUID NOT NULL,
 
-    unit_price NUMERIC(10, 2) NOT NULL
+    unit_price BIGINT NOT NULL
         CHECK (unit_price >= 0),
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -39,10 +55,10 @@ CREATE TABLE reservation_items (
     FOREIGN KEY (reservation_id, screening_id)
         REFERENCES reservations(id, screening_id),
 
-    FOREIGN KEY (screening_seat_id, screening_id)
-        REFERENCES screening_seats(id, screening_id),
+    FOREIGN KEY (screening_id, seat_id)
+        REFERENCES screening_seats(screening_id, seat_id),
 
-    UNIQUE (reservation_id, screening_seat_id)
+    UNIQUE (reservation_id, seat_id)
 );
 
 CREATE TABLE bookings (
@@ -96,9 +112,9 @@ CREATE TABLE booking_items (
 
     booking_id UUID NOT NULL,
     screening_id UUID NOT NULL,
-    screening_seat_id UUID NOT NULL,
+    seat_id UUID NOT NULL,
 
-    unit_price NUMERIC(10, 2) NOT NULL
+    unit_price BIGINT NOT NULL
         CHECK (unit_price >= 0),
 
     released_at TIMESTAMPTZ,
@@ -108,12 +124,12 @@ CREATE TABLE booking_items (
     FOREIGN KEY (booking_id, screening_id)
         REFERENCES bookings(id, screening_id),
 
-    FOREIGN KEY (screening_seat_id, screening_id)
-        REFERENCES screening_seats(id, screening_id),
+    FOREIGN KEY (screening_id, seat_id)
+        REFERENCES screening_seats(screening_id, seat_id),
 
-    UNIQUE (booking_id, screening_seat_id)
+    UNIQUE (booking_id, seat_id)
 );
 
 CREATE UNIQUE INDEX uq_active_booking_seat
-ON booking_items (screening_seat_id)
+ON booking_items (screening_id, seat_id)
 WHERE released_at IS NULL;

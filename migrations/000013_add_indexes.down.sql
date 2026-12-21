@@ -1,0 +1,14 @@
+DROP INDEX IF EXISTS idx_tickets_booking_id;
+DROP INDEX IF EXISTS idx_refunds_pending;
+DROP INDEX IF EXISTS idx_payments_booking_id;
+DROP INDEX IF EXISTS idx_bookings_user_created_at;
+DROP INDEX IF EXISTS idx_reservation_seats_reservation_id;
+DROP INDEX IF EXISTS idx_reservations_active_expiry;
+DROP INDEX IF EXISTS idx_reservations_user_created_at;
+DROP INDEX IF EXISTS idx_screening_seats_screening_status;
+DROP INDEX IF EXISTS idx_screenings_auditorium_starts_at;
+DROP INDEX IF EXISTS idx_screenings_movie_starts_at;
+DROP INDEX IF EXISTS idx_seats_auditorium_id;
+DROP INDEX IF EXISTS idx_auditoriums_cinema_id;
+DROP INDEX IF EXISTS idx_cinemas_city;
+DROP INDEX IF EXISTS idx_movies_release_date;

@@ -13,3 +13,6 @@ CREATE TABLE users (
     CONSTRAINT valid_user_role
         CHECK (role IN ('customer', 'admin'))
 );
+
+CREATE UNIQUE INDEX uq_users_email
+ON users (LOWER(email));

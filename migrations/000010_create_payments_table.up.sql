@@ -1,8 +1,8 @@
 CREATE TABLE payments (
     id BIGSERIAL PRIMARY KEY,
 
-    booking_id BIGINT NOT NULL
-        REFERENCES bookings(id) ON DELETE RESTRICT,
+    booking_id UUID NOT NULL
+        REFERENCES bookings(id) ON DELETE RESTRICT
 
     provider VARCHAR(50) NOT NULL,
     provider_payment_id VARCHAR(255),
@@ -33,3 +33,7 @@ CREATE TABLE payments (
         status <> 'succeeded' OR paid_at IS NOT NULL
     )
 );
+
+CREATE UNIQUE INDEX uq_successful_payment_per_booking
+ON payments (booking_id)
+WHERE status = 'succeeded';
