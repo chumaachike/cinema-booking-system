@@ -58,6 +58,7 @@ CREATE TABLE reservation_items (
     FOREIGN KEY (screening_id, seat_id)
         REFERENCES screening_seats(screening_id, seat_id),
 
+    UNIQUE (reservation_id, seat_id, unit_price),
     UNIQUE (reservation_id, seat_id)
 );
 
@@ -80,10 +81,10 @@ CREATE TABLE bookings (
             )
         ),
 
-    total_amount NUMERIC(12, 2) NOT NULL
+    total_amount BIGINT NOT NULL
         CHECK (total_amount >= 0),
 
-    currency VARCHAR(3) NOT NULL DEFAULT 'GBP',
+    currency CHAR(3) NOT NULL DEFAULT 'GBP' CHECK (currency ~ '^[A-Z]{3}$'),
 
     confirmed_at TIMESTAMPTZ,
     cancelled_at TIMESTAMPTZ,
@@ -94,7 +95,8 @@ CREATE TABLE bookings (
     FOREIGN KEY (reservation_id, user_id, screening_id)
         REFERENCES reservations(id, user_id, screening_id),
 
-    UNIQUE (id, screening_id),
+    UNIQUE (id, screening_id, reservation_id),
+    UNIQUE (id, total_amount, currency),
 
     CHECK (
         status <> 'confirmed'
@@ -111,6 +113,7 @@ CREATE TABLE booking_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     booking_id UUID NOT NULL,
+    reservation_id UUID NOT NULL,
     screening_id UUID NOT NULL,
     seat_id UUID NOT NULL,
 
@@ -121,8 +124,11 @@ CREATE TABLE booking_items (
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
-    FOREIGN KEY (booking_id, screening_id)
-        REFERENCES bookings(id, screening_id),
+    FOREIGN KEY (booking_id, screening_id, reservation_id)
+        REFERENCES bookings(id, screening_id, reservation_id),
+
+    FOREIGN KEY (reservation_id, seat_id, unit_price)
+        REFERENCES reservation_items(reservation_id, seat_id, unit_price),
 
     FOREIGN KEY (screening_id, seat_id)
         REFERENCES screening_seats(screening_id, seat_id),
@@ -133,3 +139,9 @@ CREATE TABLE booking_items (
 CREATE UNIQUE INDEX uq_active_booking_seat
 ON booking_items (screening_id, seat_id)
 WHERE released_at IS NULL;
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON reservations
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON bookings
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();

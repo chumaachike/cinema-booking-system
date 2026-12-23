@@ -8,3 +8,6 @@ CREATE TABLE auditoriums (
 
     UNIQUE (cinema_id, name)
 );
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON auditoriums
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();

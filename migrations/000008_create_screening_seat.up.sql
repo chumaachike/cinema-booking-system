@@ -14,7 +14,7 @@ CREATE TABLE screening_seats (
             'booked'
         )),
 
-    price INTEGER NOT NULL CHECK (price >= 0),
+    price BIGINT NOT NULL CHECK (price >= 0),
     held_until TIMESTAMPTZ,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -47,3 +47,6 @@ ON screening_seats (screening_id, status);
 CREATE INDEX idx_screening_seats_expiry
 ON screening_seats (held_until)
 WHERE status = 'held';
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON screening_seats
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();

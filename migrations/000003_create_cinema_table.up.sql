@@ -7,3 +7,6 @@ CREATE TABLE cinemas (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON cinemas
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();

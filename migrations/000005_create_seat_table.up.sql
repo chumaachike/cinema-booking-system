@@ -17,3 +17,6 @@ CREATE TABLE seats (
         'accessible'
     ))
 );
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON seats
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();

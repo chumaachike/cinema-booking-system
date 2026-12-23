@@ -25,3 +25,6 @@ CREATE TABLE tickets (
         OR used_at IS NOT NULL
     )
 );
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON tickets
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();

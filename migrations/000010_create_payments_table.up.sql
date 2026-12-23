@@ -1,8 +1,9 @@
 CREATE TABLE payments (
-    id BIGSERIAL PRIMARY KEY,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    booking_id UUID NOT NULL
-        REFERENCES bookings(id) ON DELETE RESTRICT
+    booking_id UUID NOT NULL,
+    FOREIGN KEY (booking_id, amount, currency)
+        REFERENCES bookings(id, total_amount, currency) ON DELETE RESTRICT,
 
     provider VARCHAR(50) NOT NULL,
     provider_payment_id VARCHAR(255),
@@ -10,7 +11,7 @@ CREATE TABLE payments (
     idempotency_key VARCHAR(255) NOT NULL UNIQUE,
 
     amount BIGINT NOT NULL CHECK (amount > 0),
-    currency CHAR(3) NOT NULL DEFAULT 'GBP',
+    currency CHAR(3) NOT NULL DEFAULT 'GBP' CHECK (currency ~ '^[A-Z]{3}$'),
 
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
         CHECK (status IN (
@@ -37,3 +38,6 @@ CREATE TABLE payments (
 CREATE UNIQUE INDEX uq_successful_payment_per_booking
 ON payments (booking_id)
 WHERE status = 'succeeded';
+
+CREATE TRIGGER touch_updated_at BEFORE UPDATE ON payments
+FOR EACH ROW EXECUTE FUNCTION cinema_touch_updated_at();
