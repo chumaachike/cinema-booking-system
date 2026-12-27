@@ -9,10 +9,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/chumaachike/cinema-booking-system/internal/auth"
 	"github.com/chumaachike/cinema-booking-system/internal/config"
 	"github.com/chumaachike/cinema-booking-system/internal/database"
 	"github.com/chumaachike/cinema-booking-system/internal/env"
 	"github.com/chumaachike/cinema-booking-system/internal/server"
+	"github.com/chumaachike/cinema-booking-system/internal/user"
+	"github.com/go-playground/validator/v10"
 )
 
 func main() {
@@ -74,7 +77,16 @@ func run() error {
 		logger: logger,
 	}
 
-	router := server.NewRouter(logger, pool)
+	var Validate *validator.Validate
+
+	Validate = validator.New(validator.WithRequiredStructEnabled())
+	bycrptHasher := auth.NewBcryptHasher(12)
+
+	userRepo := user.NewUserRepository(pool)
+	userService := user.NewUserService(userRepo, bycrptHasher)
+	userHandler := user.NewHandler(userService, Validate)
+
+	router := server.NewRouter(logger, pool, userHandler)
 	srv := server.New(app.config.Addr, router)
 
 	if err := app.run(ctx, srv); err != nil {

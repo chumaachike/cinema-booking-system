@@ -95,7 +95,7 @@ func (f fakeHasher) Hash(password string) (string, error) {
 	return "hashed:" + password, nil
 }
 
-func (f fakeHasher) Verify(hash, password string) error {
+func (f fakeHasher) Compare(hash, password string) error {
 	if f.verifyErr != nil {
 		return f.verifyErr
 	}
@@ -109,7 +109,7 @@ func TestUserService_Register_SuccessAndNormalization(t *testing.T) {
 	repo := newMemoryRepo()
 	svc := user.NewUserService(repo, fakeHasher{})
 
-	u, err := svc.Register(context.Background(), user.RegisterInput{
+	u, err := svc.Register(context.Background(), user.RegisterRequest{
 		FirstName:   "  Ada  ",
 		LastName:    " Lovelace ",
 		Email:       "  ADA@Example.COM ",
@@ -146,23 +146,23 @@ func TestUserService_Register_SuccessAndNormalization(t *testing.T) {
 func TestUserService_Register_ValidationFailures(t *testing.T) {
 	tests := []struct {
 		name string
-		in   user.RegisterInput
+		in   user.RegisterRequest
 	}{
 		{
 			name: "missing first name",
-			in:   user.RegisterInput{LastName: "Hopper", Email: "g@example.com", Password: "password123"},
+			in:   user.RegisterRequest{LastName: "Hopper", Email: "g@example.com", Password: "password123"},
 		},
 		{
 			name: "missing last name",
-			in:   user.RegisterInput{FirstName: "Grace", Email: "g@example.com", Password: "password123"},
+			in:   user.RegisterRequest{FirstName: "Grace", Email: "g@example.com", Password: "password123"},
 		},
 		{
 			name: "missing email",
-			in:   user.RegisterInput{FirstName: "Grace", LastName: "Hopper", Password: "password123"},
+			in:   user.RegisterRequest{FirstName: "Grace", LastName: "Hopper", Password: "password123"},
 		},
 		{
 			name: "short password",
-			in:   user.RegisterInput{FirstName: "Grace", LastName: "Hopper", Email: "g@example.com", Password: "short"},
+			in:   user.RegisterRequest{FirstName: "Grace", LastName: "Hopper", Email: "g@example.com", Password: "short"},
 		},
 	}
 
@@ -181,7 +181,7 @@ func TestUserService_Register_DuplicateEmail(t *testing.T) {
 	repo := newMemoryRepo()
 	svc := user.NewUserService(repo, fakeHasher{})
 
-	in := user.RegisterInput{
+	in := user.RegisterRequest{
 		FirstName: "Grace",
 		LastName:  "Hopper",
 		Email:     "grace@example.com",
@@ -201,7 +201,7 @@ func TestUserService_Register_HasherError(t *testing.T) {
 	boom := errors.New("hash failure")
 	svc := user.NewUserService(newMemoryRepo(), fakeHasher{hashErr: boom})
 
-	_, err := svc.Register(context.Background(), user.RegisterInput{
+	_, err := svc.Register(context.Background(), user.RegisterRequest{
 		FirstName: "Grace",
 		LastName:  "Hopper",
 		Email:     "grace@example.com",
@@ -291,7 +291,7 @@ func TestUserService_ConcurrentRegister_RaceSafe(t *testing.T) {
 		wg.Add(1)
 		go func(n int) {
 			defer wg.Done()
-			_, err := svc.Register(context.Background(), user.RegisterInput{
+			_, err := svc.Register(context.Background(), user.RegisterRequest{
 				FirstName: "User",
 				LastName:  strings.Repeat("x", 1),
 				Email:     "same@example.com",

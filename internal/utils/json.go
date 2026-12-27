@@ -13,13 +13,13 @@ func init() {
 	Validate = validator.New(validator.WithRequiredStructEnabled())
 }
 
-func writeJson(w http.ResponseWriter, status int, data any) error {
+func WriteJson(w http.ResponseWriter, status int, data any) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	return json.NewEncoder(w).Encode(data)
 }
 
-func readJSON(w http.ResponseWriter, r *http.Request, data any) error {
+func ReadJSON(w http.ResponseWriter, r *http.Request, data any) error {
 	maxBytes := 1 << 20
 	r.Body = http.MaxBytesReader(w, r.Body, int64(maxBytes))
 
@@ -28,16 +28,16 @@ func readJSON(w http.ResponseWriter, r *http.Request, data any) error {
 	return decoder.Decode(data)
 }
 
-func writeError(w http.ResponseWriter, status int, message string) error {
+func WriteError(w http.ResponseWriter, status int, message string) error {
 	type envelope struct {
 		Error string `json:"Error"`
 	}
-	return writeJson(w, status, &envelope{Error: message})
+	return WriteJson(w, status, &envelope{Error: message})
 }
 
-func jsonResponse(w http.ResponseWriter, status int, data any) error {
+func JsonResponse(w http.ResponseWriter, status int, data any) error {
 	type envelope struct {
 		Data any `json:"data"`
 	}
-	return writeJson(w, status, &envelope{Data: data})
+	return WriteJson(w, status, &envelope{Data: data})
 }
