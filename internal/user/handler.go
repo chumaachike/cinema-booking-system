@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -8,12 +9,16 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
+type Service interface {
+	Register(ctx context.Context, payload RegisterRequest) (*User, error)
+}
+
 type Handler struct {
-	svc      *UserService
+	svc      Service
 	validate *validator.Validate
 }
 
-func NewHandler(svc *UserService, validate *validator.Validate) *Handler {
+func NewHandler(svc Service, validate *validator.Validate) *Handler {
 	return &Handler{
 		svc:      svc,
 		validate: validate,
@@ -35,15 +40,16 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	user, err := h.svc.Register(r.Context(), payload)
 	if err != nil {
 		if errors.Is(err, ErrEmailAlreadyExists) {
-			utils.WriteError(w, http.StatusConflict, err.Error())
+			utils.WriteError(w, http.StatusConflict, "email already exists")
 			return
 		}
-		utils.WriteError(w, http.StatusInternalServerError, err.Error())
+		utils.WriteError(w, http.StatusInternalServerError, "internal server error")
+		return
 	}
 	userResponse := ToUserResponse(*user)
 
 	if err := utils.WriteJson(w, http.StatusCreated, userResponse); err != nil {
-		utils.WriteError(w, http.StatusInternalServerError, err.Error())
+		utils.WriteError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 }

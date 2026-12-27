@@ -1,4 +1,5 @@
-// //go:build
+//go:build postgre_integration
+
 package user_test
 
 import (
