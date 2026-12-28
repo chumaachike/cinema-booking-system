@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -13,6 +14,10 @@ type TokenManager struct {
 	audience string
 	ttl      time.Duration
 }
+
+var (
+	ErrInvalidToken = errors.New("invalid token")
+)
 
 func NewTokenManager(secret, issuer, audience string, ttl time.Duration) (*TokenManager, error) {
 	if len(secret) < 32 {
@@ -35,18 +40,18 @@ func NewTokenManager(secret, issuer, audience string, ttl time.Duration) (*Token
 	}, nil
 }
 
-func (t *TokenManager) GenerateAccessToken(userID string) (string, time.Time, error) {
+func (m *TokenManager) GenerateAccessToken(userID string) (string, time.Time, error) {
 	if userID == "" {
 		return "", time.Time{}, errors.New("user ID is required")
 	}
 
 	now := time.Now().UTC().Truncate(time.Second)
-	expiresAt := now.Add(t.ttl).Truncate(time.Second)
+	expiresAt := now.Add(m.ttl).Truncate(time.Second)
 
 	claims := jwt.RegisteredClaims{
 		Subject:   userID,
-		Issuer:    t.issuer,
-		Audience:  jwt.ClaimStrings{t.audience},
+		Issuer:    m.issuer,
+		Audience:  jwt.ClaimStrings{m.audience},
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(expiresAt),
 	}
@@ -56,9 +61,33 @@ func (t *TokenManager) GenerateAccessToken(userID string) (string, time.Time, er
 		claims,
 	)
 
-	signedToken, err := token.SignedString(t.secret)
+	signedToken, err := token.SignedString(m.secret)
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	return signedToken, expiresAt, nil
+}
+
+func (m *TokenManager) ValidateAccessToken(rawToken string) (string, error) {
+	claims := &jwt.RegisteredClaims{}
+
+	token, err := jwt.ParseWithClaims(rawToken, claims, func(t *jwt.Token) (any, error) {
+		return m.secret, nil
+	},
+		jwt.WithValidMethods([]string{
+			jwt.SigningMethodHS256.Alg(),
+		}),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuer(m.issuer),
+		jwt.WithAudience(m.audience),
+	)
+
+	if err != nil || !token.Valid {
+		return "", ErrInvalidToken
+	}
+
+	if strings.TrimSpace(claims.Subject) == "" {
+		return "", ErrInvalidToken
+	}
+	return claims.Subject, nil
 }
