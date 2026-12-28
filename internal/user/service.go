@@ -47,7 +47,7 @@ func (s *UserService) Register(ctx context.Context, in RegisterRequest) (*User, 
 		PasswordHash: hash,
 		PhoneNumber:  in.PhoneNumber,
 		Role:         RoleCustomer,
-		IsActive:     false,
+		IsActive:     true,
 	}
 
 	if err := s.repo.Create(ctx, u); err != nil {
