@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/chumaachike/cinema-booking-system/internal/user"
 	"github.com/google/uuid"
@@ -95,19 +96,43 @@ func (f fakeHasher) Hash(password string) (string, error) {
 	return "hashed:" + password, nil
 }
 
-func (f fakeHasher) Compare(hash, password string) error {
+func (f fakeHasher) Compare(hash, password string) (bool, error) {
 	if f.verifyErr != nil {
-		return f.verifyErr
+		return false, f.verifyErr
 	}
 	if hash != "hashed:"+password {
-		return errors.New("mismatch")
+		return false, nil
 	}
-	return nil
+	return true, nil
+}
+
+type mockTokenGenerator struct {
+	token     string
+	expiresAt time.Time
+	err       error
+	calls     []string
+}
+
+func (m *mockTokenGenerator) GenerateAccessToken(userID string) (string, time.Time, error) {
+	m.calls = append(m.calls, userID)
+	if m.err != nil {
+		return "", time.Time{}, m.err
+	}
+	return m.token, m.expiresAt, nil
+}
+
+func newTestService(t *testing.T, repo user.UserRepository, hasher user.PasswordHasher) (*user.UserService, *mockTokenGenerator) {
+	t.Helper()
+	tokenGen := &mockTokenGenerator{
+		token:     "test-jwt-token",
+		expiresAt: time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC),
+	}
+	return user.NewUserService(repo, hasher, tokenGen), tokenGen
 }
 
 func TestUserService_Register_DuplicateEmail(t *testing.T) {
 	repo := newMemoryRepo()
-	svc := user.NewUserService(repo, fakeHasher{})
+	svc, _ := newTestService(t, repo, fakeHasher{})
 
 	in := user.RegisterRequest{
 		FirstName: "Grace",
@@ -127,7 +152,7 @@ func TestUserService_Register_DuplicateEmail(t *testing.T) {
 
 func TestUserService_Register_HasherError(t *testing.T) {
 	boom := errors.New("hash failure")
-	svc := user.NewUserService(newMemoryRepo(), fakeHasher{hashErr: boom})
+	svc, _ := newTestService(t, newMemoryRepo(), fakeHasher{hashErr: boom})
 
 	_, err := svc.Register(context.Background(), user.RegisterRequest{
 		FirstName: "Grace",
@@ -141,7 +166,7 @@ func TestUserService_Register_HasherError(t *testing.T) {
 }
 
 func TestUserService_Authenticate_Cases(t *testing.T) {
-	seed := func(t *testing.T, active bool) (*memoryRepo, *user.UserService) {
+	seed := func(t *testing.T, active bool) (*memoryRepo, *user.UserService, *mockTokenGenerator) {
 		t.Helper()
 		repo := newMemoryRepo()
 		id := uuid.New()
@@ -155,48 +180,57 @@ func TestUserService_Authenticate_Cases(t *testing.T) {
 			IsActive:     active,
 		}
 		repo.byEmail["ada@example.com"] = repo.byID[id]
-		return repo, user.NewUserService(repo, fakeHasher{})
+		tokenGen := &mockTokenGenerator{
+			token:     "test-jwt-token",
+			expiresAt: time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC),
+		}
+		return repo, user.NewUserService(repo, fakeHasher{}, tokenGen), tokenGen
 	}
 
 	t.Run("success with unnormalized email", func(t *testing.T) {
-		_, svc := seed(t, true)
-		u, err := svc.Authenticate(context.Background(), "  ADA@example.com ", "secret123")
+		_, svc, tokenGen := seed(t, true)
+		loginResponse, err := svc.Login(context.Background(), user.LoginRequest{Email: "  ADA@example.com ", Password: "secret123"})
 		if err != nil {
-			t.Fatalf("Authenticate: %v", err)
+			t.Fatalf("Login() error = %v, want nil", err)
 		}
-		if u.Email != "ada@example.com" {
-			t.Fatalf("email = %q", u.Email)
+		if loginResponse == nil {
+			t.Fatal("Login() returned nil response")
+		}
+		if loginResponse.AccessToken != "test-jwt-token" {
+			t.Fatalf("AccessToken = %q, want %q", loginResponse.AccessToken, "test-jwt-token")
+		}
+		if len(tokenGen.calls) != 1 {
+			t.Fatalf("GenerateAccessToken calls = %d, want 1", len(tokenGen.calls))
 		}
 	})
 
 	t.Run("unknown email returns ErrInvalidCredentials", func(t *testing.T) {
-		_, svc := seed(t, true)
-		_, err := svc.Authenticate(context.Background(), "nobody@example.com", "secret123")
+		_, svc, _ := seed(t, false)
+		_, err := svc.Login(context.Background(), user.LoginRequest{Email: "nobody@example.com", Password: "secret123"})
 		if !errors.Is(err, user.ErrInvalidCredentials) {
 			t.Fatalf("error = %v, want ErrInvalidCredentials", err)
 		}
 	})
 
 	t.Run("wrong password returns ErrInvalidCredentials", func(t *testing.T) {
-		_, svc := seed(t, true)
-		_, err := svc.Authenticate(context.Background(), "ada@example.com", "wrong")
+		_, svc, _ := seed(t, true)
+		_, err := svc.Login(context.Background(), user.LoginRequest{Email: "ada@example.com", Password: "wrong"})
 		if !errors.Is(err, user.ErrInvalidCredentials) {
 			t.Fatalf("error = %v, want ErrInvalidCredentials", err)
 		}
 	})
 
 	t.Run("inactive user returns ErrInvalidCredentials", func(t *testing.T) {
-		_, svc := seed(t, false)
-		_, err := svc.Authenticate(context.Background(), "ada@example.com", "secret123")
-		if !errors.Is(err, user.ErrInvalidCredentials) {
-			t.Fatalf("error = %v, want ErrInvalidCredentials", err)
+		_, svc, _ := seed(t, false)
+		_, err := svc.Login(context.Background(), user.LoginRequest{Email: "ada@example.com", Password: "secret123"})
+		if !errors.Is(err, user.ErrInActiveUser) {
+			t.Fatalf("error = %v, want ErrInActiveUser", err)
 		}
 	})
 }
 
 func TestUserService_GetByID_ValidationAndPropagation(t *testing.T) {
-	repo := newMemoryRepo()
-	svc := user.NewUserService(repo, fakeHasher{})
+	svc, _ := newTestService(t, newMemoryRepo(), fakeHasher{})
 
 	if _, err := svc.GetByID(context.Background(), uuid.Nil); !errors.Is(err, user.ErrInvalidInput) {
 		t.Fatalf("uuid.Nil error = %v, want ErrInvalidInput", err)
@@ -208,8 +242,7 @@ func TestUserService_GetByID_ValidationAndPropagation(t *testing.T) {
 }
 
 func TestUserService_ConcurrentRegister_RaceSafe(t *testing.T) {
-	repo := newMemoryRepo()
-	svc := user.NewUserService(repo, fakeHasher{})
+	svc, _ := newTestService(t, newMemoryRepo(), fakeHasher{})
 
 	const workers = 20
 	var wg sync.WaitGroup

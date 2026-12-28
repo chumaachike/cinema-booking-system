@@ -31,6 +31,12 @@ func run() error {
 		Addr:     env.GetString("ADDR", ":8080"),
 		Env:      env.GetString("APP_ENV", "development"),
 		LogLevel: env.GetString("LOG_LEVEL", "info"),
+		JWT: config.JWTConfig{
+			Secret:         env.GetString("JWT_SECRET", ""),
+			Issuer:         env.GetString("JWT_ISSUER", ""),
+			Audience:       env.GetString("JWT_AUDIENCE", ""),
+			AccessTokenTTL: env.GetDuration("JWT_ACCESS_TOKEN_TTL", 10*time.Minute),
+		},
 
 		Database: config.DatabaseConfig{
 			URL:               env.GetString("DATABASE_URL", ""),
@@ -77,14 +83,30 @@ func run() error {
 		logger: logger,
 	}
 
-	var Validate *validator.Validate
+	validate := validator.New(validator.WithRequiredStructEnabled())
+	bcryptHasher := auth.NewBcryptHasher(12)
 
-	Validate = validator.New(validator.WithRequiredStructEnabled())
-	bycrptHasher := auth.NewBcryptHasher(12)
+	logger.Info(
+		"JWT configuration",
+		"secret_length", len(cfg.JWT.Secret),
+		"issuer", cfg.JWT.Issuer,
+		"audience", cfg.JWT.Audience,
+	)
+
+	tokenManager, err := auth.NewTokenManager(
+		cfg.JWT.Secret,
+		cfg.JWT.Issuer,
+		cfg.JWT.Audience,
+		cfg.JWT.AccessTokenTTL,
+	)
+
+	if err != nil {
+		return fmt.Errorf("initialize token manager: %w", err)
+	}
 
 	userRepo := user.NewUserRepository(pool)
-	userService := user.NewUserService(userRepo, bycrptHasher)
-	userHandler := user.NewHandler(userService, Validate)
+	userService := user.NewUserService(userRepo, bcryptHasher, tokenManager)
+	userHandler := user.NewHandler(userService, validate, logger)
 
 	router := server.NewRouter(logger, pool, userHandler)
 	srv := server.New(app.config.Addr, router)

@@ -3,6 +3,8 @@ package user_test
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,10 +16,15 @@ import (
 
 type mockUserService struct {
 	registerFn func(context.Context, user.RegisterRequest) (*user.User, error)
+	loginfn    func(ctx context.Context, in user.LoginRequest) (*user.LoginResponse, error)
 }
 
 func (m *mockUserService) Register(ctx context.Context, payload user.RegisterRequest) (*user.User, error) {
 	return m.registerFn(ctx, payload)
+}
+
+func (m *mockUserService) Login(ctx context.Context, payload user.LoginRequest) (*user.LoginResponse, error) {
+	return m.loginfn(ctx, payload)
 }
 
 func registrationPayload(t *testing.T, modify func(*user.RegisterRequest)) string {
@@ -99,9 +106,14 @@ func TestHandler_Register(t *testing.T) {
 				},
 			}
 
+			logger := slog.New(
+				slog.NewTextHandler(io.Discard, nil),
+			)
+
 			handler := user.NewHandler(
 				svc,
 				validator.New(),
+				logger,
 			)
 
 			req := httptest.NewRequest(

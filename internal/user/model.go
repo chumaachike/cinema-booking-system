@@ -11,10 +11,10 @@ var (
 	ErrEmailAlreadyExists = errors.New("email already exists")
 	ErrUserNotFound       = errors.New("user not found")
 	ErrInvalidEmail       = errors.New("email validation failed")
-	ErrInvalidPassword    = errors.New("password validation failed")
 	ErrInvalidName        = errors.New("name validation failed")
 	ErrInvalidInput       = errors.New("invalid input")
 	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrInActiveUser       = errors.New("account is inactive")
 )
 
 type Role string

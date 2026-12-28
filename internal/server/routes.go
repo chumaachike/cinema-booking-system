@@ -48,6 +48,7 @@ func NewRouter(
 
 		r.Route("/auth", func(r chi.Router) {
 			r.Post("/register", userHandler.Register)
+			r.Post("/login", userHandler.Login)
 		})
 
 	})

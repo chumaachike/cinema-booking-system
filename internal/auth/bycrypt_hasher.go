@@ -39,15 +39,15 @@ func (h *BcryptHasher) Hash(plain string) (string, error) {
 	return string(hash), nil
 }
 
-func (h *BcryptHasher) Compare(hashed, plain string) error {
+func (h *BcryptHasher) Compare(hashed, plain string) (bool, error) {
 	err := bcrypt.CompareHashAndPassword([]byte(hashed), []byte(plain))
 	if err == nil {
-		return nil
+		return true, nil
 	}
 
 	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
-		return ErrInvalidPassword
+		return false, nil
 	}
 
-	return fmt.Errorf("compare password: %w", err)
+	return false, fmt.Errorf("compare password: %w", err)
 }

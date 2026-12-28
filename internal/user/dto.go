@@ -19,6 +19,12 @@ type LoginRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
+type LoginResponse struct {
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
+	ExpiresIn   int64  `json:"expires_in"`
+}
+
 type UserResponse struct {
 	ID          uuid.UUID `json:"id"`
 	FirstName   string    `json:"first_name"`

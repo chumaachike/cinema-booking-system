@@ -6,8 +6,16 @@ type Config struct {
 	Addr     string
 	Env      string
 	LogLevel string
+	JWT      JWTConfig
 	Database DatabaseConfig
 	Redis    RedisConfig
+}
+
+type JWTConfig struct {
+	Secret         string
+	Issuer         string
+	Audience       string
+	AccessTokenTTL time.Duration
 }
 
 type DatabaseConfig struct {

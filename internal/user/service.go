@@ -5,28 +5,36 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 type UserService struct {
-	repo   UserRepository
-	hasher PasswordHasher
+	repo           UserRepository
+	hasher         PasswordHasher
+	tokenGenerator TokenGenerator
 }
 
 type PasswordHasher interface {
 	Hash(password string) (string, error)
-	Compare(hash, password string) error
+	Compare(hash, password string) (bool, error)
 }
 
-func NewUserService(repo UserRepository, hasher PasswordHasher) *UserService {
+type TokenGenerator interface {
+	GenerateAccessToken(userID string) (string, time.Time, error)
+}
+
+func NewUserService(repo UserRepository, hasher PasswordHasher, tokenGenerator TokenGenerator) *UserService {
 	return &UserService{
-		repo:   repo,
-		hasher: hasher,
+		repo:           repo,
+		hasher:         hasher,
+		tokenGenerator: tokenGenerator,
 	}
 }
 
 func (s *UserService) Register(ctx context.Context, in RegisterRequest) (*User, error) {
+	email := strings.ToLower(strings.TrimSpace(in.Email))
 	hash, err := s.hasher.Hash(in.Password)
 	if err != nil {
 		return nil, fmt.Errorf("hash password: %w", err)
@@ -35,7 +43,7 @@ func (s *UserService) Register(ctx context.Context, in RegisterRequest) (*User, 
 	u := &User{
 		FirstName:    in.FirstName,
 		LastName:     in.LastName,
-		Email:        in.Email,
+		Email:        email,
 		PasswordHash: hash,
 		PhoneNumber:  in.PhoneNumber,
 		Role:         RoleCustomer,
@@ -48,11 +56,8 @@ func (s *UserService) Register(ctx context.Context, in RegisterRequest) (*User, 
 	return u, nil
 }
 
-func (s *UserService) Authenticate(ctx context.Context, email, password string) (*User, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" || password == "" {
-		return nil, ErrInvalidCredentials
-	}
+func (s *UserService) Login(ctx context.Context, in LoginRequest) (*LoginResponse, error) {
+	email := strings.ToLower(strings.TrimSpace(in.Email))
 
 	u, err := s.repo.GetByEmail(ctx, email)
 	if err != nil {
@@ -62,14 +67,29 @@ func (s *UserService) Authenticate(ctx context.Context, email, password string) 
 		return nil, fmt.Errorf("get user by email: %w", err)
 	}
 
-	if !u.IsActive {
+	ok, err := s.hasher.Compare(u.PasswordHash, in.Password)
+	if err != nil {
+		return nil, fmt.Errorf("compare password: %w", err)
+	}
+	if !ok {
 		return nil, ErrInvalidCredentials
 	}
 
-	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
-		return nil, ErrInvalidCredentials
+	if !u.IsActive {
+		return nil, ErrInActiveUser
 	}
-	return u, nil
+
+	token, expiresAt, err := s.tokenGenerator.GenerateAccessToken(u.ID.String())
+
+	if err != nil {
+		return nil, fmt.Errorf("generate access token: %w", err)
+	}
+
+	return &LoginResponse{
+		AccessToken: token,
+		TokenType:   "Bearer",
+		ExpiresIn:   int64(time.Until(expiresAt).Seconds()),
+	}, nil
 }
 
 func (s *UserService) GetByID(ctx context.Context, id uuid.UUID) (*User, error) {
