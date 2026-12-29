@@ -10,14 +10,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/chumaachike/cinema-booking-system/internal/auth"
 	appmiddleware "github.com/chumaachike/cinema-booking-system/internal/middleware"
-	"github.com/chumaachike/cinema-booking-system/internal/user"
 )
 
-func NewRouter(
-	logger *slog.Logger, database *pgxpool.Pool,
-	userHandler *user.Handler,
-) *chi.Mux {
+func NewRouter(logger *slog.Logger, database *pgxpool.Pool, authHandler *auth.Handler) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
@@ -47,8 +44,8 @@ func NewRouter(
 		})
 
 		r.Route("/auth", func(r chi.Router) {
-			r.Post("/register", userHandler.Register)
-			r.Post("/login", userHandler.Login)
+			r.Post("/register", authHandler.Register)
+			r.Post("/login", authHandler.Login)
 		})
 
 	})

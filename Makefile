@@ -6,7 +6,7 @@ MIGRATIONS_PATH := ./migrations
         run build clean fmt fmt-check vet lint \
         test race coverage check migrate-create \
 		 migrate-up migrate-down migrate-version \
-		 migrate-force
+		 migrate-force audit coverage
 
 # Infrastructure
 infra-up:
@@ -79,3 +79,33 @@ migrate-version:
 
 migrate-force:
 	@migrate -path=$(MIGRATIONS_PATH) -database="$(DATABASE_URL)" force $(version)
+
+audit:
+	@echo "Formatting code..."
+	go fmt ./...
+
+	@echo "Tidying dependencies..."
+	go mod tidy
+	go mod verify
+
+	@echo "Vetting code..."
+	go vet ./...
+
+	@echo "Running static analysis..."
+	staticcheck ./...
+
+	@echo "Building application..."
+	go build ./...
+
+	@echo "Running tests..."
+	go test -race ./...
+
+	@echo "Checking vulnerabilities..."
+	govulncheck ./...
+
+	@echo "All checks passed!"
+
+coverage:
+	go test -race -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
+	go tool cover -html=coverage.out

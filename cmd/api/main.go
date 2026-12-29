@@ -105,10 +105,10 @@ func run() error {
 	}
 
 	userRepo := user.NewUserRepository(pool)
-	userService := user.NewUserService(userRepo, bcryptHasher, tokenManager)
-	userHandler := user.NewHandler(userService, validate, logger)
+	authService := auth.NewAuthService(userRepo, bcryptHasher, tokenManager)
+	authHandler := auth.NewHandler(authService, validate, logger)
 
-	router := server.NewRouter(logger, pool, userHandler)
+	router := server.NewRouter(logger, pool, authHandler)
 	srv := server.New(app.config.Addr, router)
 
 	if err := app.run(ctx, srv); err != nil {

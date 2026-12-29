@@ -34,14 +34,14 @@ func (r Role) IsValid() bool {
 }
 
 type User struct {
-	ID           uuid.UUID
-	FirstName    string
-	LastName     string
-	Email        string
-	PasswordHash string
-	PhoneNumber  string
-	Role         Role
-	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID           uuid.UUID `json:"id"`
+	FirstName    string    `json:"first_name"`
+	LastName     string    `json:"last_name"`
+	Email        string    `json:"email"`
+	PasswordHash string    `json:"-"`
+	PhoneNumber  string    `json:"phone_number"`
+	Role         Role      `json:"role"`
+	IsActive     bool      `json:"is_active"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
